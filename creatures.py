@@ -382,9 +382,8 @@ class Creature:
             draw_whale(surface, self.x, self.y, self.size, self.angle, 
                        self.render_color, self.facing_right)
         elif self.creature_type == "wild_shark":
-            # 野生鲨鱼用鲨鱼绘制函数
-            draw_shark(surface, self.x, self.y, self.size, self.angle, 
-                       self.render_color, self.facing_right)
+            # 野生鲨鱼用鲨鱼绘制函数 - 不再使用 facing_right，只用 angle
+            draw_shark(surface, self.x, self.y, self.size, self.angle, self.render_color)
             
             # 如果正在追击玩家，绘制警告指示器
             if self.is_aggroed:

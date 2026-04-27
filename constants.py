@@ -623,7 +623,13 @@ def draw_turtle(surface, x, y, size, angle, color):
         (size * 0.6, -size * 0.15),
     ]
     head_points = [rotate_point(px, py) for px, py in head_points]
-    pygame.draw.polygon(surface, (color[0] + 20, color[1] + 20, color[2] + 20), head_points)
+    # 使用 min 确保颜色值不超过 255
+    head_color = (
+        min(255, color[0] + 20),
+        min(255, color[1] + 20),
+        min(255, color[2] + 20)
+    )
+    pygame.draw.polygon(surface, head_color, head_points)
     
     # 眼睛
     eye_x = x + size * 0.7 * cos_a
@@ -645,7 +651,13 @@ def draw_turtle(surface, x, y, size, angle, color):
             (lx - size * 0.1, ly),
         ]
         limb_points = [rotate_point(px, py) for px, py in limb_points]
-        pygame.draw.polygon(surface, (color[0] + 10, color[1] + 10, color[2] + 10), limb_points)
+        # 使用 min 确保颜色值不超过 255
+        limb_color = (
+            min(255, color[0] + 10),
+            min(255, color[1] + 10),
+            min(255, color[2] + 10)
+        )
+        pygame.draw.polygon(surface, limb_color, limb_points)
 
 
 def draw_whale(surface, x, y, size, angle, color, facing_right=True):
