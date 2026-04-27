@@ -142,6 +142,10 @@ class PlayerShark:
         
     def _handle_movement(self, dt, keys):
         """处理移动逻辑"""
+        # 首先检测冲刺（空格）- 在处理移动之前
+        # 注意：只有在有移动输入时才会真正应用冲刺
+        wants_to_sprint = keys[pygame.K_SPACE] and self.hunger > 0
+        
         # 重置移动方向
         dx, dy = 0, 0
         
@@ -179,11 +183,15 @@ class PlayerShark:
                     self.facing_right = False
             else:
                 self.is_moving_with_mouse = False
+                # 到达目标位置，清除鼠标目标
+                self.mouse_target = None
         else:
             self.is_moving_with_mouse = False
         
-        # 规范化方向向量
-        if self.is_moving_with_keyboard or self.is_moving_with_mouse:
+        # 检查是否需要移动
+        is_moving = self.is_moving_with_keyboard or self.is_moving_with_mouse
+        
+        if is_moving:
             # 规范化方向向量
             length = math.sqrt(dx * dx + dy * dy)
             if length > 0:
@@ -194,11 +202,13 @@ class PlayerShark:
             speed_multiplier = 1.0
             
             # 冲刺
-            self.is_sprinting = keys[pygame.K_SPACE] and self.hunger > 0
+            self.is_sprinting = wants_to_sprint
             if self.is_sprinting:
                 speed_multiplier *= self.sprint_multiplier
                 # 消耗饥饿值
                 self.hunger = max(0, self.hunger - SHARK_SPRINT_COST * dt / 16.67)
+            else:
+                self.is_sprinting = False
             
             # 临时速度加成
             speed_multiplier *= self.temporary_speed_boost
@@ -226,6 +236,9 @@ class PlayerShark:
                 while angle_diff < -math.pi:
                     angle_diff += 2 * math.pi
                 self.angle += angle_diff * 0.1
+        else:
+            # 没有移动时，重置冲刺状态
+            self.is_sprinting = False
         
     def _handle_hunger(self, dt):
         """处理饥饿值"""
@@ -389,10 +402,15 @@ class PlayerShark:
         """
         # 决定颜色
         if self.is_flashing:
-            # 闪烁时用半透明的白色或红色
-            color = (255, 255, 255, 128) if not self.hurt_timer > 0 else (255, 100, 100, 128)
+            # 闪烁时用更亮的颜色（pygame.draw不支持alpha，所以用RGB）
+            if self.hurt_timer > 0:
+                # 受伤闪烁：偏红
+                color = (255, 150, 150)
+            else:
+                # 普通闪烁：偏白
+                color = (200, 200, 255)
         else:
-            # 正常颜色（根据等级变化）
+            # 正常颜色（根据等级变化，使头部颜色不同以区分前后）
             blue_value = max(40, 80 - self.level * 3)
             color = (blue_value, blue_value, blue_value + 50)
         

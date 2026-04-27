@@ -152,7 +152,8 @@ WILD_SHARK_SIZES = [
         "damage": 3,
         "score": 50,
         "exp": 25,
-        "color": (80, 80, 120)
+        "color": (80, 80, 120),
+        "movement": "hunt"
     },
     {
         "name": "幼鲨",
@@ -163,7 +164,8 @@ WILD_SHARK_SIZES = [
         "damage": 8,
         "score": 80,
         "exp": 40,
-        "color": (60, 60, 100)
+        "color": (60, 60, 100),
+        "movement": "hunt"
     },
     {
         "name": "青年鲨",
@@ -174,7 +176,8 @@ WILD_SHARK_SIZES = [
         "damage": 12,
         "score": 120,
         "exp": 60,
-        "color": (50, 50, 90)
+        "color": (50, 50, 90),
+        "movement": "hunt"
     },
     {
         "name": "成年鲨",
@@ -185,7 +188,8 @@ WILD_SHARK_SIZES = [
         "damage": 18,
         "score": 180,
         "exp": 90,
-        "color": (40, 40, 80)
+        "color": (40, 40, 80),
+        "movement": "hunt"
     },
     {
         "name": "大型鲨",
@@ -196,7 +200,8 @@ WILD_SHARK_SIZES = [
         "damage": 25,
         "score": 250,
         "exp": 120,
-        "color": (30, 30, 70)
+        "color": (30, 30, 70),
+        "movement": "hunt"
     },
     {
         "name": "巨鲨",
@@ -207,7 +212,8 @@ WILD_SHARK_SIZES = [
         "damage": 35,
         "score": 400,
         "exp": 200,
-        "color": (20, 20, 60)
+        "color": (20, 20, 60),
+        "movement": "hunt"
     }
 ]
 
@@ -307,7 +313,7 @@ def lerp(a, b, t):
 
 def draw_shark(surface, x, y, size, angle, color, facing_right=True):
     """
-    绘制鲨鱼形状
+    绘制鲨鱼形状 - 改进版，前后方向更清晰
     :param surface: 绘制表面
     :param x, y: 中心坐标
     :param size: 大小
@@ -318,27 +324,29 @@ def draw_shark(surface, x, y, size, angle, color, facing_right=True):
     # 鲨鱼身体的基本点（相对中心）
     # 面向右边时
     body_points_right = [
-        (size * 0.8, 0),  # 鼻尖
-        (size * 0.5, size * 0.3),  # 身体右上
+        (size * 0.85, 0),  # 鼻尖 - 更尖
+        (size * 0.6, size * 0.25),  # 身体右上
+        (size * 0.3, size * 0.3),   # 身体中部右上
         (-size * 0.3, size * 0.25),  # 身体右下
         (-size * 0.6, size * 0.15),  # 尾巴右
-        (-size * 0.8, 0),  # 尾巴尖
+        (-size * 0.85, 0),  # 尾巴尖
         (-size * 0.6, -size * 0.15),  # 尾巴左
         (-size * 0.3, -size * 0.25),  # 身体左下
-        (size * 0.5, -size * 0.3),  # 身体左上
+        (size * 0.3, -size * 0.3),   # 身体中部左上
+        (size * 0.6, -size * 0.25),  # 身体左上
     ]
     
-    # 背鳍
+    # 背鳍（更靠近尾部，帮助区分前后）
     dorsal_fin_right = [
-        (size * 0.1, 0),
-        (-size * 0.1, size * 0.4),
-        (-size * 0.3, 0),
+        (-size * 0.1, 0),
+        (-size * 0.2, size * 0.45),
+        (-size * 0.4, 0),
     ]
     
-    # 胸鳍
+    # 胸鳍（更靠近头部）
     pectoral_fin_right = [
-        (size * 0.2, 0),
-        (0, size * 0.3),
+        (size * 0.25, 0),
+        (size * 0.05, size * 0.35),
         (-size * 0.1, 0),
     ]
     
@@ -361,17 +369,141 @@ def draw_shark(surface, x, y, size, angle, color, facing_right=True):
     dorsal_fin = [rotate_point(px, py) for px, py in dorsal_fin_right]
     pectoral_fin = [rotate_point(px, py) for px, py in pectoral_fin_right]
     
-    # 绘制身体
-    pygame.draw.polygon(surface, color, body_points)
-    pygame.draw.polygon(surface, tuple(min(c + 30, 255) for c in color), dorsal_fin)
-    pygame.draw.polygon(surface, tuple(max(c - 20, 0) for c in color), pectoral_fin)
+    # 头部颜色（更亮，帮助区分前后）
+    head_color = (
+        min(255, color[0] + 40),
+        min(255, color[1] + 40),
+        min(255, color[2] + 60)
+    )
     
-    # 绘制眼睛
+    # 尾部颜色（更暗）
+    tail_color = (
+        max(0, color[0] - 20),
+        max(0, color[1] - 20),
+        max(0, color[2] - 20)
+    )
+    
+    # 绘制身体主体
+    pygame.draw.polygon(surface, color, body_points)
+    
+    # 绘制头部高亮区域（更亮的颜色，明显标识头部）
+    # 头部区域：从鼻尖到身体中部
+    head_points_right = []
+    if facing_right:
+        head_points_right = [
+            (size * 0.85, 0),
+            (size * 0.6, size * 0.25),
+            (size * 0.2, size * 0.2),
+            (size * 0.2, -size * 0.2),
+            (size * 0.6, -size * 0.25),
+        ]
+    else:
+        head_points_right = [
+            (-size * 0.85, 0),
+            (-size * 0.6, size * 0.25),
+            (-size * 0.2, size * 0.2),
+            (-size * 0.2, -size * 0.2),
+            (-size * 0.6, -size * 0.25),
+        ]
+    
+    head_points = [rotate_point(px, py) for px, py in head_points_right]
+    pygame.draw.polygon(surface, head_color, head_points)
+    
+    # 绘制背鳍（使用尾部颜色）
+    pygame.draw.polygon(surface, tail_color, dorsal_fin)
+    
+    # 绘制胸鳍（使用头部颜色，因为在头部附近）
+    pygame.draw.polygon(surface, head_color, pectoral_fin)
+    
+    # 绘制眼睛（更大更明显）
     eye_offset_x = size * 0.5 if facing_right else -size * 0.5
     eye_x = x + eye_offset_x * cos_a
-    eye_y = y + eye_offset_x * sin_a + size * 0.1 * math.cos(angle)
-    pygame.draw.circle(surface, WHITE, (int(eye_x), int(eye_y)), int(size * 0.08))
-    pygame.draw.circle(surface, BLACK, (int(eye_x), int(eye_y)), int(size * 0.05))
+    eye_y = y + eye_offset_x * sin_a + size * 0.12 * math.cos(angle)
+    
+    # 眼白
+    pygame.draw.circle(surface, WHITE, (int(eye_x), int(eye_y)), int(size * 0.1))
+    # 眼珠
+    pygame.draw.circle(surface, BLACK, (int(eye_x), int(eye_y)), int(size * 0.06))
+    # 眼珠高光
+    pupil_offset = size * 0.02
+    pygame.draw.circle(surface, WHITE, (int(eye_x - pupil_offset), int(eye_y - pupil_offset)), int(size * 0.02))
+    
+    # 绘制嘴巴（明显标识头部方向）
+    mouth_offset_x = size * 0.7 if facing_right else -size * 0.7
+    mouth_x = x + mouth_offset_x * cos_a
+    mouth_y = y + mouth_offset_x * sin_a
+    
+    # 绘制嘴巴轮廓
+    mouth_length = size * 0.3
+    mouth_open = size * 0.08
+    
+    # 嘴巴的上下颚
+    if facing_right:
+        mouth_upper = [
+            (mouth_x, mouth_y - mouth_open),
+            (mouth_x - mouth_length * 0.5, mouth_y - mouth_open * 0.5),
+            (mouth_x - mouth_length * 0.3, mouth_y),
+        ]
+        mouth_lower = [
+            (mouth_x, mouth_y + mouth_open),
+            (mouth_x - mouth_length * 0.5, mouth_y + mouth_open * 0.5),
+            (mouth_x - mouth_length * 0.3, mouth_y),
+        ]
+    else:
+        mouth_upper = [
+            (mouth_x, mouth_y - mouth_open),
+            (mouth_x + mouth_length * 0.5, mouth_y - mouth_open * 0.5),
+            (mouth_x + mouth_length * 0.3, mouth_y),
+        ]
+        mouth_lower = [
+            (mouth_x, mouth_y + mouth_open),
+            (mouth_x + mouth_length * 0.5, mouth_y + mouth_open * 0.5),
+            (mouth_x + mouth_length * 0.3, mouth_y),
+        ]
+    
+    # 旋转嘴巴点
+    def rotate_mouth_point(px, py):
+        # 相对于嘴巴中心点旋转
+        dx = px - mouth_x
+        dy = py - mouth_y
+        rx = dx * cos_a - dy * sin_a
+        ry = dx * sin_a + dy * cos_a
+        return (mouth_x + rx, mouth_y + ry)
+    
+    mouth_upper_rotated = [rotate_mouth_point(px, py) for px, py in mouth_upper]
+    mouth_lower_rotated = [rotate_mouth_point(px, py) for px, py in mouth_lower]
+    
+    # 绘制嘴巴（深色）
+    mouth_color = (max(0, color[0] - 50), max(0, color[1] - 50), max(0, color[2] - 50))
+    pygame.draw.polygon(surface, mouth_color, mouth_upper_rotated)
+    pygame.draw.polygon(surface, mouth_color, mouth_lower_rotated)
+    
+    # 绘制牙齿（如果足够大）
+    if size > 30:
+        tooth_size = int(size * 0.04)
+        # 上排牙齿
+        if facing_right:
+            tooth_x_start = mouth_x - mouth_length * 0.2
+            tooth_y = mouth_y - mouth_open * 0.3
+        else:
+            tooth_x_start = mouth_x + mouth_length * 0.2
+            tooth_y = mouth_y - mouth_open * 0.3
+        
+        for i in range(3):
+            if facing_right:
+                tooth_x = tooth_x_start + i * size * 0.08
+            else:
+                tooth_x = tooth_x_start - i * size * 0.08
+            
+            # 旋转牙齿位置
+            tx = x + (tooth_x - x) * cos_a - (tooth_y - y) * sin_a
+            ty = y + (tooth_x - x) * sin_a + (tooth_y - y) * cos_a
+            
+            pygame.draw.polygon(surface, WHITE, [
+                (int(tx), int(ty - tooth_size)),
+                (int(tx - tooth_size * 0.5), int(ty + tooth_size * 0.5)),
+                (int(tx + tooth_size * 0.5), int(ty + tooth_size * 0.5)),
+            ])
 
 
 def draw_fish(surface, x, y, size, angle, color, facing_right=True):
