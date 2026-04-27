@@ -283,16 +283,49 @@ class GameUI:
         self.hurt_flash = 0
         
     def init_fonts(self):
-        """初始化字体"""
-        try:
-            self.font = pygame.font.Font(None, UI_FONT_SIZE)
-            self.large_font = pygame.font.Font(None, UI_FONT_SIZE * 2)
-            self.title_font = pygame.font.Font(None, UI_FONT_SIZE * 3)
-        except:
-            # 如果失败，使用系统默认字体
-            self.font = pygame.font.SysFont("arial", UI_FONT_SIZE)
-            self.large_font = pygame.font.SysFont("arial", UI_FONT_SIZE * 2)
-            self.title_font = pygame.font.SysFont("arial", UI_FONT_SIZE * 3)
+        """初始化字体 - 使用支持中文的字体"""
+        # 尝试多种中文字体
+        chinese_fonts = [
+            "microsoftyahei",  # 微软雅黑
+            "simhei",           # 黑体
+            "simsun",           # 宋体
+            "msyh",             # 微软雅黑简写
+            "pingfang",         # 苹方（Mac）
+            "stkaiti",          # 楷体
+        ]
+        
+        font_loaded = False
+        
+        # 尝试加载中文字体
+        for font_name in chinese_fonts:
+            try:
+                self.font = pygame.font.SysFont(font_name, UI_FONT_SIZE)
+                self.large_font = pygame.font.SysFont(font_name, UI_FONT_SIZE * 2)
+                self.title_font = pygame.font.SysFont(font_name, UI_FONT_SIZE * 3)
+                
+                # 测试是否能渲染中文
+                test_surface = self.font.render("测试", True, (255, 255, 255))
+                if test_surface.get_width() > 0:
+                    font_loaded = True
+                    print(f"已加载字体: {font_name}")
+                    break
+            except:
+                continue
+        
+        # 如果没有加载到中文字体，尝试使用默认字体
+        if not font_loaded:
+            try:
+                # 尝试使用 pygame 默认字体（可能不支持中文）
+                self.font = pygame.font.Font(None, UI_FONT_SIZE)
+                self.large_font = pygame.font.Font(None, UI_FONT_SIZE * 2)
+                self.title_font = pygame.font.Font(None, UI_FONT_SIZE * 3)
+                print("警告: 未找到中文字体，使用默认字体（中文可能显示为方框）")
+            except:
+                # 最后的备选方案
+                self.font = pygame.font.SysFont("arial", UI_FONT_SIZE)
+                self.large_font = pygame.font.SysFont("arial", UI_FONT_SIZE * 2)
+                self.title_font = pygame.font.SysFont("arial", UI_FONT_SIZE * 3)
+                print("警告: 使用 Arial 字体（中文可能显示为方框）")
             
     def update_from_player(self, player):
         """
@@ -443,30 +476,34 @@ class GameUI:
         if self.flash_effect > 0:
             alpha = int(255 * (self.flash_effect / 300))
             flash_surface = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
-            pygame.draw.rect(flash_surface, (255, 255, 255, alpha), 
-                           (0, 0, SCREEN_WIDTH, SCREEN_HEIGHT))
+            flash_surface = flash_surface.convert_alpha()
+            # 使用 RGB 颜色填充，然后设置 alpha
+            flash_surface.fill((255, 255, 255))
+            flash_surface.set_alpha(alpha)
             surface.blit(flash_surface, (0, 0))
             
         # 升级闪光（金色/彩色）
         if self.upgrade_flash > 0:
             alpha = int(200 * (self.upgrade_flash / 500))
             flash_surface = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
-            # 使用渐变色闪光
+            flash_surface = flash_surface.convert_alpha()
+            # 使用 RGB 颜色
             color = (
                 min(255, 255),
                 min(255, 200 + int(55 * (self.upgrade_flash / 500))),
-                min(255, 100 + int(100 * (self.upgrade_flash / 500))),
-                alpha
+                min(255, 100 + int(100 * (self.upgrade_flash / 500)))
             )
-            pygame.draw.rect(flash_surface, color, (0, 0, SCREEN_WIDTH, SCREEN_HEIGHT))
+            flash_surface.fill(color)
+            flash_surface.set_alpha(alpha)
             surface.blit(flash_surface, (0, 0))
             
         # 受伤闪光（红色）
         if self.hurt_flash > 0:
             alpha = int(150 * (self.hurt_flash / 200))
             flash_surface = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
-            pygame.draw.rect(flash_surface, (255, 0, 0, alpha),
-                           (0, 0, SCREEN_WIDTH, SCREEN_HEIGHT))
+            flash_surface = flash_surface.convert_alpha()
+            flash_surface.fill((255, 0, 0))
+            flash_surface.set_alpha(alpha)
             surface.blit(flash_surface, (0, 0))
             
     def draw_main_menu(self, surface, high_score):
@@ -475,9 +512,11 @@ class GameUI:
         :param surface: 绘制表面
         :param high_score: 最高分
         """
-        # 半透明背景
+        # 半透明背景 - 使用 fill 和 set_alpha
         overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
-        pygame.draw.rect(overlay, (0, 0, 0, 180), (0, 0, SCREEN_WIDTH, SCREEN_HEIGHT))
+        overlay = overlay.convert_alpha()
+        overlay.fill((0, 0, 0))
+        overlay.set_alpha(180)
         surface.blit(overlay, (0, 0))
         
         # 标题
@@ -528,9 +567,11 @@ class GameUI:
         绘制暂停菜单
         :param surface: 绘制表面
         """
-        # 半透明背景
+        # 半透明背景 - 使用 fill 和 set_alpha
         overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
-        pygame.draw.rect(overlay, (0, 0, 0, 150), (0, 0, SCREEN_WIDTH, SCREEN_HEIGHT))
+        overlay = overlay.convert_alpha()
+        overlay.fill((0, 0, 0))
+        overlay.set_alpha(150)
         surface.blit(overlay, (0, 0))
         
         # 暂停标题
@@ -555,9 +596,11 @@ class GameUI:
         :param high_score: 最高分
         :param is_new_high_score: 是否是新纪录
         """
-        # 半透明背景
+        # 半透明背景 - 使用 fill 和 set_alpha
         overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
-        pygame.draw.rect(overlay, (0, 0, 0, 200), (0, 0, SCREEN_WIDTH, SCREEN_HEIGHT))
+        overlay = overlay.convert_alpha()
+        overlay.fill((0, 0, 0))
+        overlay.set_alpha(200)
         surface.blit(overlay, (0, 0))
         
         # 游戏结束标题

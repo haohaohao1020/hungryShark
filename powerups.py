@@ -88,32 +88,37 @@ class PowerUp:
         x, y = self.get_draw_position()
         radius = self.get_collision_radius()
         
-        # 绘制外圈光晕
+        # 绘制外圈光晕（使用多个半透明表面层叠实现）
         halo_radius = radius * 1.5
-        halo_surface = pygame.Surface((int(halo_radius * 2), int(halo_radius * 2)), pygame.SRCALPHA)
+        center_halo = (int(halo_radius), int(halo_radius))
         
-        # 创建渐变色光晕
+        # 创建渐变色光晕 - 使用多层半透明表面
         for i in range(5, 0, -1):
-            r = halo_radius * (i / 5)
+            r = int(halo_radius * (i / 5))
             alpha = int(50 * (i / 5))
-            halo_color = (
+            
+            # 为每一层创建单独的 surface
+            layer_surface = pygame.Surface((int(halo_radius * 2), int(halo_radius * 2)), pygame.SRCALPHA)
+            layer_surface = layer_surface.convert_alpha()
+            
+            # 计算颜色（RGB）
+            halo_color_rgb = (
                 min(255, self.color[0] + 50),
                 min(255, self.color[1] + 50),
-                min(255, self.color[2] + 50),
-                alpha
-            )
-            pygame.draw.circle(
-                halo_surface,
-                halo_color,
-                (int(halo_radius), int(halo_radius)),
-                int(r)
+                min(255, self.color[2] + 50)
             )
             
-        # 绘制光晕
-        surface.blit(
-            halo_surface,
-            (int(x - halo_radius), int(y - halo_radius))
-        )
+            # 绘制圆形（使用 RGB 颜色）
+            pygame.draw.circle(layer_surface, halo_color_rgb, center_halo, r)
+            
+            # 设置整个 surface 的 alpha 值
+            layer_surface.set_alpha(alpha)
+            
+            # 绘制到主表面
+            surface.blit(
+                layer_surface,
+                (int(x - halo_radius), int(y - halo_radius))
+            )
         
         # 绘制主体圆形
         pygame.draw.circle(surface, self.color, (int(x), int(y)), int(radius))

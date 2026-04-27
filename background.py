@@ -198,34 +198,47 @@ class Bubble:
         绘制气泡
         :param surface: 绘制表面
         """
-        # 创建半透明表面
+        # 创建半透明表面用于气泡主体
         bubble_surface = pygame.Surface((self.size * 2, self.size * 2), pygame.SRCALPHA)
+        bubble_surface = bubble_surface.convert_alpha()
         
-        # 绘制气泡主体（半透明）
+        # 绘制气泡主体（使用 RGB 颜色，然后设置整体透明度）
         pygame.draw.circle(
             bubble_surface,
-            (200, 230, 255, self.alpha),
+            (200, 230, 255),  # RGB 颜色
             (self.size, self.size),
             self.size
         )
-        
-        # 绘制高光（更亮的小圆圈）
-        highlight_size = self.size * 0.3
-        highlight_x = self.size - self.size * 0.3
-        highlight_y = self.size - self.size * 0.3
-        
-        pygame.draw.circle(
-            bubble_surface,
-            (255, 255, 255, 150),
-            (int(highlight_x), int(highlight_y)),
-            int(highlight_size)
-        )
+        # 设置整体透明度
+        bubble_surface.set_alpha(self.alpha)
         
         # 绘制到主表面
         surface.blit(
             bubble_surface,
             (int(self.x - self.size), int(self.y - self.size))
         )
+        
+        # 绘制高光（更亮的小圆圈）- 使用单独的 surface
+        highlight_size = int(self.size * 0.3)
+        if highlight_size > 0:
+            highlight_surface = pygame.Surface((highlight_size * 2, highlight_size * 2), pygame.SRCALPHA)
+            highlight_surface = highlight_surface.convert_alpha()
+            pygame.draw.circle(
+                highlight_surface,
+                (255, 255, 255),  # RGB 颜色
+                (highlight_size, highlight_size),
+                highlight_size
+            )
+            highlight_surface.set_alpha(150)
+            
+            # 计算高光位置
+            highlight_x = self.x - self.size * 0.3
+            highlight_y = self.y - self.size * 0.3
+            
+            surface.blit(
+                highlight_surface,
+                (int(highlight_x - highlight_size), int(highlight_y - highlight_size))
+            )
 
 
 class Background:
@@ -378,6 +391,7 @@ class Background:
         for beam in self.light_beams:
             # 创建半透明表面
             beam_surface = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
+            beam_surface = beam_surface.convert_alpha()
             
             # 计算摆动偏移
             wobble = math.sin(beam["wobble_offset"]) * 20
@@ -411,11 +425,14 @@ class Background:
             all_points = left_points + right_points
             
             if len(all_points) >= 3:
+                # 使用 RGB 颜色绘制，然后设置整体透明度
                 pygame.draw.polygon(
                     beam_surface,
-                    (255, 255, 200, beam["alpha"]),
+                    (255, 255, 200),  # RGB 颜色
                     all_points
                 )
+                # 设置整体透明度
+                beam_surface.set_alpha(beam["alpha"])
                 
             # 绘制到主表面
             surface.blit(beam_surface, (0, 0))
