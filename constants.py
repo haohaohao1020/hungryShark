@@ -72,7 +72,7 @@ CREATURE_TYPES = {
         "exp": 5,
         "color": YELLOW,
         "movement": "wander",
-        "spawn_chance": 0.4
+        "spawn_chance": 0.6  # 增加小鱼概率
     },
     "medium_fish": {
         "name": "中型鱼",
@@ -85,7 +85,7 @@ CREATURE_TYPES = {
         "exp": 12,
         "color": ORANGE,
         "movement": "straight",
-        "spawn_chance": 0.25
+        "spawn_chance": 0.2
     },
     "piranha": {
         "name": "食人鱼",
@@ -98,7 +98,7 @@ CREATURE_TYPES = {
         "exp": 20,
         "color": RED,
         "movement": "chase",
-        "spawn_chance": 0.1
+        "spawn_chance": 0.05
     },
     "turtle": {
         "name": "海龟",
@@ -111,7 +111,7 @@ CREATURE_TYPES = {
         "exp": 30,
         "color": BROWN,
         "movement": "float",
-        "spawn_chance": 0.1
+        "spawn_chance": 0.05
     },
     "whale": {
         "name": "鲸鱼",
@@ -124,7 +124,7 @@ CREATURE_TYPES = {
         "exp": 80,
         "color": GRAY,
         "movement": "straight",
-        "spawn_chance": 0.05
+        "spawn_chance": 0.03
     },
     "wild_shark": {
         "name": "野生鲨鱼",
@@ -137,7 +137,7 @@ CREATURE_TYPES = {
         "exp": 0,  # 将根据体型动态设置
         "color": (50, 50, 80),
         "movement": "hunt",
-        "spawn_chance": 0.1
+        "spawn_chance": 0.07
     }
 }
 
@@ -311,63 +311,135 @@ def lerp(a, b, t):
     """线性插值"""
     return a + (b - a) * t
 
-def draw_shark(surface, x, y, size, angle, color, facing_right=True):
+def draw_shark(surface, x, y, size, angle, color):
     """
     绘制鲨鱼形状 - 改进版，前后方向更清晰
     :param surface: 绘制表面
     :param x, y: 中心坐标
     :param size: 大小
-    :param angle: 旋转角度（弧度）
+    :param angle: 旋转角度（弧度）- 0 表示朝右，pi/2 表示朝下，pi 表示朝左，-pi/2 表示朝上
     :param color: 颜色
-    :param facing_right: 是否面向右边
     """
-    # 鲨鱼身体的基本点（相对中心）
-    # 面向右边时
-    body_points_right = [
-        (size * 0.85, 0),  # 鼻尖 - 更尖
+    # 关键原则：
+    # 1. 先定义所有相对于鲨鱼中心的局部坐标（未旋转，朝右的形态：鼻尖在右，尾巴在左）
+    # 2. 统一应用 angle 旋转
+    # 不再使用 facing_right 参数，只用 angle 决定所有朝向
+    
+    # ==================== 步骤1：定义所有局部坐标（朝右时：鼻尖在右，尾巴在左） ====================
+    
+    # 鲨鱼身体的基本点（相对中心，朝右时）
+    body_points_local = [
+        (size * 0.85, 0),  # 鼻尖 - 更尖（右边）
         (size * 0.6, size * 0.25),  # 身体右上
         (size * 0.3, size * 0.3),   # 身体中部右上
         (-size * 0.3, size * 0.25),  # 身体右下
         (-size * 0.6, size * 0.15),  # 尾巴右
-        (-size * 0.85, 0),  # 尾巴尖
+        (-size * 0.85, 0),  # 尾巴尖（左边）
         (-size * 0.6, -size * 0.15),  # 尾巴左
         (-size * 0.3, -size * 0.25),  # 身体左下
         (size * 0.3, -size * 0.3),   # 身体中部左上
         (size * 0.6, -size * 0.25),  # 身体左上
     ]
     
-    # 背鳍（更靠近尾部，帮助区分前后）
-    dorsal_fin_right = [
+    # 背鳍（更靠近尾部，帮助区分前后 - 在左边）
+    dorsal_fin_local = [
         (-size * 0.1, 0),
         (-size * 0.2, size * 0.45),
         (-size * 0.4, 0),
     ]
     
-    # 胸鳍（更靠近头部）
-    pectoral_fin_right = [
+    # 胸鳍（更靠近头部 - 在右边）
+    pectoral_fin_local = [
         (size * 0.25, 0),
         (size * 0.05, size * 0.35),
         (-size * 0.1, 0),
     ]
     
-    # 根据朝向调整
-    if not facing_right:
-        body_points_right = [(-px, py) for px, py in body_points_right]
-        dorsal_fin_right = [(-px, py) for px, py in dorsal_fin_right]
-        pectoral_fin_right = [(-px, py) for px, py in pectoral_fin_right]
+    # 头部高亮区域（局部坐标 - 在右边）
+    head_highlight_local = [
+        (size * 0.85, 0),
+        (size * 0.6, size * 0.25),
+        (size * 0.2, size * 0.2),
+        (size * 0.2, -size * 0.2),
+        (size * 0.6, -size * 0.25),
+    ]
     
-    # 应用旋转
+    # 眼睛位置（局部坐标 - 在右边）
+    eye_local = (size * 0.5, size * 0.08)  # 稍微偏上
+    
+    # 嘴巴位置和形状（局部坐标 - 在右边）
+    mouth_center_local = (size * 0.7, 0)
+    mouth_length = size * 0.3
+    mouth_open = size * 0.08
+    
+    # 嘴巴上颚（局部坐标，相对于嘴巴中心）
+    # 朝右时，嘴巴张开向左
+    mouth_upper_local = [
+        (0, -mouth_open),
+        (-mouth_length * 0.5, -mouth_open * 0.5),
+        (-mouth_length * 0.3, 0),
+    ]
+    
+    # 嘴巴下颚（局部坐标，相对于嘴巴中心）
+    mouth_lower_local = [
+        (0, mouth_open),
+        (-mouth_length * 0.5, mouth_open * 0.5),
+        (-mouth_length * 0.3, 0),
+    ]
+    
+    # 牙齿位置（局部坐标，相对于嘴巴中心）
+    teeth_local = []
+    if size > 30:
+        for i in range(3):
+            # 上排牙齿，分布在嘴巴内
+            tooth_local = (
+                -mouth_length * 0.2 + i * size * 0.08,
+                -mouth_open * 0.3
+            )
+            teeth_local.append(tooth_local)
+    
+    # ==================== 步骤2：定义旋转函数 ====================
+    
     cos_a = math.cos(angle)
     sin_a = math.sin(angle)
     
-    def rotate_point(px, py):
+    def rotate_relative(px, py):
+        """将局部坐标（相对于鲨鱼中心）旋转并转换为全局坐标"""
         rx = px * cos_a - py * sin_a
         ry = px * sin_a + py * cos_a
         return (x + rx, y + ry)
     
-    body_points = [rotate_point(px, py) for px, py in body_points_right]
-    dorsal_fin = [rotate_point(px, py) for px, py in dorsal_fin_right]
-    pectoral_fin = [rotate_point(px, py) for px, py in pectoral_fin_right]
+    def rotate_relative_to_point(px, py, center_x, center_y):
+        """将相对于某点的局部坐标旋转并转换为全局坐标"""
+        rx = px * cos_a - py * sin_a
+        ry = px * sin_a + py * cos_a
+        return (center_x + rx, center_y + ry)
+    
+    # ==================== 步骤3：旋转所有点 ====================
+    
+    # 主体
+    body_points = [rotate_relative(px, py) for px, py in body_points_local]
+    dorsal_fin = [rotate_relative(px, py) for px, py in dorsal_fin_local]
+    pectoral_fin = [rotate_relative(px, py) for px, py in pectoral_fin_local]
+    head_highlight = [rotate_relative(px, py) for px, py in head_highlight_local]
+    
+    # 眼睛
+    eye_global = rotate_relative(eye_local[0], eye_local[1])
+    
+    # 嘴巴中心
+    mouth_center_global = rotate_relative(mouth_center_local[0], mouth_center_local[1])
+    
+    # 嘴巴形状（相对于嘴巴中心旋转）
+    mouth_upper = [rotate_relative_to_point(px, py, mouth_center_global[0], mouth_center_global[1]) 
+                   for px, py in mouth_upper_local]
+    mouth_lower = [rotate_relative_to_point(px, py, mouth_center_global[0], mouth_center_global[1])
+                   for px, py in mouth_lower_local]
+    
+    # 牙齿（相对于嘴巴中心旋转）
+    teeth_global = [rotate_relative_to_point(px, py, mouth_center_global[0], mouth_center_global[1])
+                     for px, py in teeth_local]
+    
+    # ==================== 步骤4：绘制 ====================
     
     # 头部颜色（更亮，帮助区分前后）
     head_color = (
@@ -383,126 +455,47 @@ def draw_shark(surface, x, y, size, angle, color, facing_right=True):
         max(0, color[2] - 20)
     )
     
+    # 嘴巴颜色（深色）
+    mouth_color = (
+        max(0, color[0] - 50),
+        max(0, color[1] - 50),
+        max(0, color[2] - 50)
+    )
+    
     # 绘制身体主体
     pygame.draw.polygon(surface, color, body_points)
     
-    # 绘制头部高亮区域（更亮的颜色，明显标识头部）
-    # 头部区域：从鼻尖到身体中部
-    head_points_right = []
-    if facing_right:
-        head_points_right = [
-            (size * 0.85, 0),
-            (size * 0.6, size * 0.25),
-            (size * 0.2, size * 0.2),
-            (size * 0.2, -size * 0.2),
-            (size * 0.6, -size * 0.25),
-        ]
-    else:
-        head_points_right = [
-            (-size * 0.85, 0),
-            (-size * 0.6, size * 0.25),
-            (-size * 0.2, size * 0.2),
-            (-size * 0.2, -size * 0.2),
-            (-size * 0.6, -size * 0.25),
-        ]
+    # 绘制头部高亮区域（明显标识头部）
+    pygame.draw.polygon(surface, head_color, head_highlight)
     
-    head_points = [rotate_point(px, py) for px, py in head_points_right]
-    pygame.draw.polygon(surface, head_color, head_points)
-    
-    # 绘制背鳍（使用尾部颜色）
+    # 绘制背鳍（尾部附近，暗色）
     pygame.draw.polygon(surface, tail_color, dorsal_fin)
     
-    # 绘制胸鳍（使用头部颜色，因为在头部附近）
+    # 绘制胸鳍（头部附近，亮色）
     pygame.draw.polygon(surface, head_color, pectoral_fin)
     
-    # 绘制眼睛（更大更明显）
-    eye_offset_x = size * 0.5 if facing_right else -size * 0.5
-    eye_x = x + eye_offset_x * cos_a
-    eye_y = y + eye_offset_x * sin_a + size * 0.12 * math.cos(angle)
-    
-    # 眼白
-    pygame.draw.circle(surface, WHITE, (int(eye_x), int(eye_y)), int(size * 0.1))
-    # 眼珠
-    pygame.draw.circle(surface, BLACK, (int(eye_x), int(eye_y)), int(size * 0.06))
+    # 绘制眼睛（大而明显）
+    eye_radius = int(size * 0.12)
+    pygame.draw.circle(surface, WHITE, (int(eye_global[0]), int(eye_global[1])), eye_radius)
+    pygame.draw.circle(surface, BLACK, (int(eye_global[0]), int(eye_global[1])), int(size * 0.07))
     # 眼珠高光
     pupil_offset = size * 0.02
-    pygame.draw.circle(surface, WHITE, (int(eye_x - pupil_offset), int(eye_y - pupil_offset)), int(size * 0.02))
+    pygame.draw.circle(surface, WHITE, 
+                       (int(eye_global[0] - pupil_offset), int(eye_global[1] - pupil_offset)), 
+                       int(size * 0.025))
     
-    # 绘制嘴巴（明显标识头部方向）
-    mouth_offset_x = size * 0.7 if facing_right else -size * 0.7
-    mouth_x = x + mouth_offset_x * cos_a
-    mouth_y = y + mouth_offset_x * sin_a
+    # 绘制嘴巴（深色，明显）
+    pygame.draw.polygon(surface, mouth_color, mouth_upper)
+    pygame.draw.polygon(surface, mouth_color, mouth_lower)
     
-    # 绘制嘴巴轮廓
-    mouth_length = size * 0.3
-    mouth_open = size * 0.08
-    
-    # 嘴巴的上下颚
-    if facing_right:
-        mouth_upper = [
-            (mouth_x, mouth_y - mouth_open),
-            (mouth_x - mouth_length * 0.5, mouth_y - mouth_open * 0.5),
-            (mouth_x - mouth_length * 0.3, mouth_y),
-        ]
-        mouth_lower = [
-            (mouth_x, mouth_y + mouth_open),
-            (mouth_x - mouth_length * 0.5, mouth_y + mouth_open * 0.5),
-            (mouth_x - mouth_length * 0.3, mouth_y),
-        ]
-    else:
-        mouth_upper = [
-            (mouth_x, mouth_y - mouth_open),
-            (mouth_x + mouth_length * 0.5, mouth_y - mouth_open * 0.5),
-            (mouth_x + mouth_length * 0.3, mouth_y),
-        ]
-        mouth_lower = [
-            (mouth_x, mouth_y + mouth_open),
-            (mouth_x + mouth_length * 0.5, mouth_y + mouth_open * 0.5),
-            (mouth_x + mouth_length * 0.3, mouth_y),
-        ]
-    
-    # 旋转嘴巴点
-    def rotate_mouth_point(px, py):
-        # 相对于嘴巴中心点旋转
-        dx = px - mouth_x
-        dy = py - mouth_y
-        rx = dx * cos_a - dy * sin_a
-        ry = dx * sin_a + dy * cos_a
-        return (mouth_x + rx, mouth_y + ry)
-    
-    mouth_upper_rotated = [rotate_mouth_point(px, py) for px, py in mouth_upper]
-    mouth_lower_rotated = [rotate_mouth_point(px, py) for px, py in mouth_lower]
-    
-    # 绘制嘴巴（深色）
-    mouth_color = (max(0, color[0] - 50), max(0, color[1] - 50), max(0, color[2] - 50))
-    pygame.draw.polygon(surface, mouth_color, mouth_upper_rotated)
-    pygame.draw.polygon(surface, mouth_color, mouth_lower_rotated)
-    
-    # 绘制牙齿（如果足够大）
+    # 绘制牙齿（白色，明显）
     if size > 30:
-        tooth_size = int(size * 0.04)
-        # 上排牙齿
-        if facing_right:
-            tooth_x_start = mouth_x - mouth_length * 0.2
-            tooth_y = mouth_y - mouth_open * 0.3
-        else:
-            tooth_x_start = mouth_x + mouth_length * 0.2
-            tooth_y = mouth_y - mouth_open * 0.3
-        
-        for i in range(3):
-            if facing_right:
-                tooth_x = tooth_x_start + i * size * 0.08
-            else:
-                tooth_x = tooth_x_start - i * size * 0.08
-            
-            # 旋转牙齿位置
-            tx = x + (tooth_x - x) * cos_a - (tooth_y - y) * sin_a
-            ty = y + (tooth_x - x) * sin_a + (tooth_y - y) * cos_a
-            
+        tooth_size = int(size * 0.05)
+        for tooth_x, tooth_y in teeth_global:
             pygame.draw.polygon(surface, WHITE, [
-                (int(tx), int(ty - tooth_size)),
-                (int(tx - tooth_size * 0.5), int(ty + tooth_size * 0.5)),
-                (int(tx + tooth_size * 0.5), int(ty + tooth_size * 0.5)),
+                (int(tooth_x), int(tooth_y - tooth_size)),
+                (int(tooth_x - tooth_size * 0.5), int(tooth_y + tooth_size * 0.5)),
+                (int(tooth_x + tooth_size * 0.5), int(tooth_y + tooth_size * 0.5)),
             ])
 
 

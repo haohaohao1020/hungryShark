@@ -149,17 +149,15 @@ class PlayerShark:
         # 重置移动方向
         dx, dy = 0, 0
         
-        # 键盘控制
+        # 键盘控制 - 不再设置 facing_right，只用 angle 决定朝向
         if keys[pygame.K_UP] or keys[pygame.K_w]:
             dy -= 1
         if keys[pygame.K_DOWN] or keys[pygame.K_s]:
             dy += 1
         if keys[pygame.K_LEFT] or keys[pygame.K_a]:
             dx -= 1
-            self.facing_right = False
         if keys[pygame.K_RIGHT] or keys[pygame.K_d]:
             dx += 1
-            self.facing_right = True
         
         # 检查是否有键盘输入
         self.is_moving_with_keyboard = (dx != 0 or dy != 0)
@@ -175,12 +173,6 @@ class PlayerShark:
                 dx = dist_x / dist
                 dy = dist_y / dist
                 self.is_moving_with_mouse = True
-                
-                # 更新朝向
-                if dx > 0:
-                    self.facing_right = True
-                elif dx < 0:
-                    self.facing_right = False
             else:
                 self.is_moving_with_mouse = False
                 # 到达目标位置，清除鼠标目标
@@ -414,8 +406,8 @@ class PlayerShark:
             blue_value = max(40, 80 - self.level * 3)
             color = (blue_value, blue_value, blue_value + 50)
         
-        # 绘制鲨鱼
-        draw_shark(surface, self.x, self.y, self.size, self.angle, color, self.facing_right)
+        # 绘制鲨鱼 - 不再使用 facing_right，只用 angle 决定朝向
+        draw_shark(surface, self.x, self.y, self.size, self.angle, color)
         
         # 无敌状态下绘制光环
         if self.temporary_invincible:

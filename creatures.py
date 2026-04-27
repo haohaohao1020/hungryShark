@@ -401,8 +401,8 @@ class CreatureManager:
         """初始化生物管理器"""
         self.creatures = []
         self.spawn_timer = 0
-        self.base_spawn_interval = 2000  # 基础生成间隔（毫秒）
-        self.min_spawn_interval = 500  # 最小生成间隔
+        self.base_spawn_interval = 1000  # 基础生成间隔（毫秒）- 从2000减少到1000
+        self.min_spawn_interval = 300  # 最小生成间隔 - 从500减少到300
         
     def update(self, dt, player_shark):
         """
