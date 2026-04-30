@@ -11,16 +11,20 @@ from constants import (
     GAME_TITLE,
     HIGH_SCORE_FILE,
     BLACK,
+    WHITE,
     SCREEN_SHAKE_INTENSITY,
     SCREEN_SHAKE_DURATION,
     FLASH_DURATION,
     UPGRADE_FLASH_DURATION,
+    ZONE_TYPES,
+    ZONE_EDGE_THRESHOLD,
 )
 from shark import PlayerShark
 from creatures import CreatureManager
 from powerups import PowerUpManager
 from background import Background
 from ui import GameUI
+from zone_manager import ZoneManager
 
 
 class GameState:
@@ -216,67 +220,193 @@ class GameManager:
     
     def __init__(self):
         """初始化游戏管理器"""
-        # 游戏状态
         self.state = GameState.MAIN_MENU
         
-        # 分数
         self.score = 0
         self.high_score = self._load_high_score()
         
-        # 游戏对象
         self.player = None
         self.creature_manager = None
         self.powerup_manager = None
         self.background = None
         self.ui = None
+        self.zone_manager = None
         
-        # 音效管理器
         self.sound_manager = SoundManager()
         
-        # Pygame相关
         self.screen = None
         self.clock = None
         self.running = True
         
-        # 时间跟踪
         self.last_time = 0
+        
+        self.zone_name_display_timer = 0
+        self.current_zone_display = ""
         
     def init(self):
         """初始化游戏"""
-        # 初始化Pygame
         pygame.init()
         
-        # 设置窗口
         self.screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
         pygame.display.set_caption(GAME_TITLE)
         
-        # 时钟
         self.clock = pygame.time.Clock()
         
-        # 初始化音频
         self.sound_manager.init_audio()
         
-        # 初始化UI
         self.ui = GameUI()
         self.ui.init_fonts()
         
-        # 初始化游戏对象
+        self.zone_manager = ZoneManager()
+        
         self._init_game_objects()
         
-        # 设置初始时间
         self.last_time = pygame.time.get_ticks()
         
     def _init_game_objects(self):
         """初始化游戏对象"""
-        # 创建玩家（中心位置）
         self.player = PlayerShark(SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2)
         
-        # 创建管理器
         self.creature_manager = CreatureManager()
         self.powerup_manager = PowerUpManager()
         
-        # 创建背景
+        initial_zone = "shallow_coral"
+        if self.zone_manager:
+            initial_zone = self.zone_manager.get_current_zone_key()
+            self.creature_manager.set_zone(initial_zone)
+            self.powerup_manager.set_zone(initial_zone)
+        
+        if self.ui:
+            self.ui.update_zone_info(initial_zone)
+        
         self.background = Background()
+        
+    def _reset_game(self):
+        """重置游戏状态"""
+        self.score = 0
+        
+        if self.zone_manager:
+            self.zone_manager.reset()
+        
+        self._init_game_objects()
+        self.state = GameState.PLAYING
+        
+    def _update(self, dt):
+        """
+        更新游戏状态
+        :param dt: 时间增量（毫秒）
+        """
+        if self.state == GameState.PLAYING:
+            self.background.update(dt)
+            
+            keys = pygame.key.get_pressed()
+            
+            if self.player:
+                mouse_buttons = pygame.mouse.get_pressed()
+                if mouse_buttons[0]:
+                    mouse_pos = pygame.mouse.get_pos()
+                    self.player.set_mouse_target(mouse_pos)
+                    
+                old_x = self.player.x
+                old_y = self.player.y
+                
+                self.player.update(dt, keys)
+                
+                if self.zone_manager:
+                    direction, target_zone = self.zone_manager.check_edge_transition(
+                        self.player.x, self.player.y, self.player.size
+                    )
+                    
+                    if direction and target_zone:
+                        new_x, new_y = self.zone_manager.get_new_position_after_transition(
+                            direction, self.player.x, self.player.y, self.player.size
+                        )
+                        
+                        self._switch_zone(target_zone, direction, new_x, new_y)
+                    else:
+                        self._clamp_player_position()
+                
+                if self.zone_manager:
+                    took_damage = self.zone_manager.update_damage(dt, self.player)
+                    if took_damage:
+                        self.sound_manager.play_hurt()
+                        self.ui.trigger_flash("hurt")
+                
+                if not self.player.is_alive():
+                    self._game_over()
+                    return
+                    
+                self.ui.update_from_player(self.player)
+                self.ui.update_score(self.score, self.high_score)
+            
+            self.creature_manager.update(dt, self.player)
+            
+            self.powerup_manager.update(dt)
+            
+            self._check_collisions()
+            
+            if self.zone_name_display_timer > 0:
+                self.zone_name_display_timer -= dt
+    
+    def _clamp_player_position(self):
+        """限制玩家在屏幕内（当没有相邻海域时）"""
+        if not self.player:
+            return
+        
+        min_pos = self.player.size
+        max_x = SCREEN_WIDTH - self.player.size
+        max_y = SCREEN_HEIGHT - self.player.size
+        
+        if self.zone_manager:
+            current_zone = self.zone_manager.get_current_zone()
+            adjacent_zones = current_zone.get("adjacent_zones", {})
+            
+            if not adjacent_zones.get("left"):
+                self.player.x = max(min_pos, self.player.x)
+            if not adjacent_zones.get("right"):
+                self.player.x = min(max_x, self.player.x)
+            if not adjacent_zones.get("up"):
+                self.player.y = max(min_pos, self.player.y)
+            if not adjacent_zones.get("down"):
+                self.player.y = min(max_y, self.player.y)
+        else:
+            self.player.x = max(min_pos, min(max_x, self.player.x))
+            self.player.y = max(min_pos, min(max_y, self.player.y))
+    
+    def _switch_zone(self, new_zone_key, direction, new_x, new_y):
+        """
+        切换海域
+        :param new_zone_key: 新海域键名
+        :param direction: 切换方向
+        :param new_x: 新X位置
+        :param new_y: 新Y位置
+        """
+        if self.zone_manager:
+            self.zone_manager.current_zone_key = new_zone_key
+            self.zone_manager.current_zone = ZONE_TYPES[new_zone_key]
+            
+            self.player.x = new_x
+            self.player.y = new_y
+            
+            if self.player.mouse_target:
+                self.player.mouse_target = None
+            
+            if self.background:
+                self.background.switch_zone(new_zone_key)
+                
+            if self.creature_manager:
+                self.creature_manager.set_zone(new_zone_key)
+                self.creature_manager.clear()
+                
+            if self.powerup_manager:
+                self.powerup_manager.set_zone(new_zone_key)
+                self.powerup_manager.clear()
+            
+            if self.ui:
+                self.ui.update_zone_info(new_zone_key)
+            
+            self.current_zone_display = self.zone_manager.get_zone_name()
+            self.zone_name_display_timer = 3000
         
     def _load_high_score(self):
         """
@@ -535,23 +665,60 @@ class GameManager:
         
     def _draw_game(self):
         """绘制游戏画面"""
-        # 绘制背景
         self.background.draw(self.screen)
         
-        # 绘制道具
         self.powerup_manager.draw(self.screen)
         
-        # 绘制生物
         self.creature_manager.draw(self.screen)
         
-        # 绘制玩家
         if self.player:
             self.player.draw(self.screen)
-            
-        # 绘制UI
+        
+        if self.zone_manager:
+            visibility_radius = self.zone_manager.get_visibility_radius()
+            if visibility_radius > 0 and self.player:
+                self.zone_manager.draw_fog(self.screen, self.player.x, self.player.y)
+        
         current_time = pygame.time.get_ticks()
         dt = current_time - self.last_time
         self.ui.draw_game_ui(self.screen, dt)
+        
+        self._draw_zone_name()
+        
+    def _draw_zone_name(self):
+        """绘制海域名称提示"""
+        if self.zone_name_display_timer > 0 and self.current_zone_display:
+            fade_factor = 1.0
+            if self.zone_name_display_timer < 500:
+                fade_factor = self.zone_name_display_timer / 500
+            
+            try:
+                zone_name_font = pygame.font.Font(None, 48)
+            except:
+                zone_name_font = pygame.font.SysFont("arial", 48)
+            
+            name_text = zone_name_font.render(self.current_zone_display, True, WHITE)
+            name_rect = name_text.get_rect()
+            name_rect.centerx = SCREEN_WIDTH // 2
+            name_rect.centery = SCREEN_HEIGHT // 2 - 50
+            
+            from constants import GOLD
+            bg_rect = pygame.Rect(
+                name_rect.left - 20,
+                name_rect.top - 10,
+                name_rect.width + 40,
+                name_rect.height + 20
+            )
+            
+            alpha = int(200 * fade_factor)
+            bg_surface = pygame.Surface((bg_rect.width, bg_rect.height), pygame.SRCALPHA)
+            bg_surface.fill((0, 0, 0, alpha))
+            self.screen.blit(bg_surface, (bg_rect.left, bg_rect.top))
+            
+            text_surface = pygame.Surface((name_rect.width, name_rect.height), pygame.SRCALPHA)
+            text_surface.set_alpha(int(255 * fade_factor))
+            text_surface.blit(name_text, (0, 0))
+            self.screen.blit(text_surface, (name_rect.left, name_rect.top))
         
     def _draw_game_over(self):
         """绘制游戏结束画面"""

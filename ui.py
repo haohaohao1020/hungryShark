@@ -24,6 +24,7 @@ from constants import (
     CYAN,
     GOLD,
     SHARK_HUNGER_CRITICAL,
+    ZONE_TYPES,
 )
 
 
@@ -282,6 +283,31 @@ class GameUI:
         # 受伤闪光
         self.hurt_flash = 0
         
+        # 海域相关
+        self.current_zone_key = "shallow_coral"
+        self.current_zone_name = "浅海珊瑚区"
+        self.is_safe_zone = True
+        self.damage_per_second = 0
+        self.visibility_radius = 0
+        
+        # 海域描述
+        self.zone_description = "新手安全区，小鱼丰富，障碍物稀少"
+        
+    def update_zone_info(self, zone_key):
+        """
+        更新海域信息
+        :param zone_key: 海域键名
+        """
+        self.current_zone_key = zone_key
+        
+        if zone_key in ZONE_TYPES:
+            zone_config = ZONE_TYPES[zone_key]
+            self.current_zone_name = zone_config.get("name", "未知海域")
+            self.is_safe_zone = zone_config.get("is_safe", False)
+            self.damage_per_second = zone_config.get("damage_per_second", 0)
+            self.visibility_radius = zone_config.get("visibility_radius", 0)
+            self.zone_description = zone_config.get("description", "")
+            
     def init_fonts(self):
         """初始化字体 - 使用支持中文的字体"""
         # 尝试多种中文字体
@@ -425,6 +451,9 @@ class GameUI:
         self.hunger_bar.draw(surface, self.font, dt)
         self.experience_bar.draw(surface, self.font, dt)
         
+        # 绘制海域信息
+        self._draw_zone_info(surface, shake_x, shake_y)
+        
         # 绘制等级
         level_text = self.large_font.render(f"等级 {self.level}", True, YELLOW)
         level_rect = level_text.get_rect()
@@ -466,6 +495,55 @@ class GameUI:
                 
         # 绘制闪光效果
         self._draw_flash_effects(surface)
+        
+    def _draw_zone_info(self, surface, shake_x=0, shake_y=0):
+        """
+        绘制海域信息
+        :param surface: 绘制表面
+        :param shake_x: 震动偏移X
+        :param shake_y: 震动偏移Y
+        """
+        if self.is_safe_zone:
+            zone_label = f"★ {self.current_zone_name} ★"
+            zone_color = GOLD
+        else:
+            zone_label = f"⚠ {self.current_zone_name}"
+            zone_color = (255, 100, 100)
+            
+        zone_text = self.font.render(zone_label, True, zone_color)
+        zone_rect = zone_text.get_rect()
+        zone_rect.centerx = SCREEN_WIDTH // 2 + shake_x
+        zone_rect.top = 15 + shake_y
+        
+        bg_rect = pygame.Rect(
+            zone_rect.left - 10,
+            zone_rect.top - 5,
+            zone_rect.width + 20,
+            zone_rect.height + 10
+        )
+        
+        bg_surface = pygame.Surface((bg_rect.width, bg_rect.height), pygame.SRCALPHA)
+        bg_surface.fill((0, 0, 0, 150))
+        surface.blit(bg_surface, (bg_rect.left, bg_rect.top))
+        
+        surface.blit(zone_text, zone_rect)
+        
+        if self.damage_per_second > 0:
+            damage_text = self.font.render(f"环境伤害: -{self.damage_per_second}/秒", True, (255, 50, 50))
+            damage_rect = damage_text.get_rect()
+            damage_rect.centerx = SCREEN_WIDTH // 2 + shake_x
+            damage_rect.top = zone_rect.bottom + 5 + shake_y
+            surface.blit(damage_text, damage_rect)
+            
+        if self.visibility_radius > 0:
+            fog_text = self.font.render(f"视野受限: {self.visibility_radius}像素", True, (150, 150, 255))
+            fog_rect = fog_text.get_rect()
+            fog_rect.centerx = SCREEN_WIDTH // 2 + shake_x
+            if self.damage_per_second > 0:
+                fog_rect.top = zone_rect.bottom + 30 + shake_y
+            else:
+                fog_rect.top = zone_rect.bottom + 5 + shake_y
+            surface.blit(fog_text, fog_rect)
         
     def _draw_flash_effects(self, surface):
         """

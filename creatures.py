@@ -400,8 +400,40 @@ class CreatureManager:
         """初始化生物管理器"""
         self.creatures = []
         self.spawn_timer = 0
-        self.base_spawn_interval = 1000  # 基础生成间隔（毫秒）- 从2000减少到1000
-        self.min_spawn_interval = 300  # 最小生成间隔 - 从500减少到300
+        self.base_spawn_interval = 1000
+        self.min_spawn_interval = 300
+        
+        self.current_zone_key = "shallow_coral"
+        self.zone_creature_weights = self._get_default_weights()
+        
+    def _get_default_weights(self):
+        """
+        获取默认生物权重
+        :return: 权重字典
+        """
+        weights = {}
+        for creature_type, config in CREATURE_TYPES.items():
+            weights[creature_type] = config["spawn_chance"]
+        return weights
+        
+    def set_zone(self, zone_key):
+        """
+        设置当前海域
+        :param zone_key: 海域键名
+        """
+        self.current_zone_key = zone_key
+        
+        try:
+            from constants import ZONE_TYPES
+            zone_config = ZONE_TYPES.get(zone_key, {})
+            creature_weights = zone_config.get("creature_weights", None)
+            
+            if creature_weights:
+                self.zone_creature_weights = creature_weights.copy()
+            else:
+                self.zone_creature_weights = self._get_default_weights()
+        except:
+            self.zone_creature_weights = self._get_default_weights()
         
     def update(self, dt, player_shark):
         """
@@ -409,88 +441,86 @@ class CreatureManager:
         :param dt: 时间增量
         :param player_shark: 玩家鲨鱼对象
         """
-        # 更新生成计时器
         self.spawn_timer += dt
         
-        # 计算当前生成间隔（根据玩家等级调整）
         current_interval = max(
             self.min_spawn_interval,
             self.base_spawn_interval - player_shark.level * 100
         )
         
-        # 检查是否需要生成新生物
         if self.spawn_timer >= current_interval:
             self.spawn_timer = 0
             self._spawn_creature(player_shark.level)
             
-        # 更新现有生物
         for creature in self.creatures[:]:
             creature.update(dt, player_shark)
             creature.update_edibility(player_shark.level)
             
-            # 移除超出屏幕的生物
             if creature.is_off_screen():
                 self.creatures.remove(creature)
                 
     def _spawn_creature(self, player_level):
         """
-        生成新生物
+        生成新生物（使用海域特定权重）
         :param player_level: 玩家等级
         """
-        # 根据概率选择生物类型
         types = []
         weights = []
         
-        for creature_type, config in CREATURE_TYPES.items():
-            if creature_type == "wild_shark":
-                # 野生鲨鱼单独处理
-                continue
-            types.append(creature_type)
-            weights.append(config["spawn_chance"])
-            
-        # 添加野生鲨鱼
-        types.append("wild_shark")
-        weights.append(CREATURE_TYPES["wild_shark"]["spawn_chance"])
+        for creature_type, weight in self.zone_creature_weights.items():
+            if weight > 0:
+                types.append(creature_type)
+                weights.append(weight)
+                
+        if not types:
+            types = list(CREATURE_TYPES.keys())
+            weights = [config["spawn_chance"] for config in CREATURE_TYPES.values()]
         
-        # 规范化权重
         total = sum(weights)
-        weights = [w / total for w in weights]
+        if total > 0:
+            weights = [w / total for w in weights]
+        else:
+            weights = [1.0 / len(types) for _ in types]
         
-        # 随机选择
         selected = random.choices(types, weights=weights, k=1)[0]
         
         if selected == "wild_shark":
-            # 生成野生鲨鱼，根据玩家等级决定体型
-            # 有一定概率生成比玩家等级高的鲨鱼
             level_choices = []
             level_weights = []
             
-            # 可以生成比玩家低1-3级到高3级的鲨鱼
             for level_diff in range(-3, 4):
                 level = player_level + level_diff
                 if 1 <= level <= 10:
                     level_choices.append(level)
-                    # 等级越高的鲨鱼生成概率越低
-                    if level_diff <= 0:
-                        weight = 0.3  # 低级鲨鱼
-                    elif level_diff == 1:
-                        weight = 0.2  # 高1级
-                    elif level_diff == 2:
-                        weight = 0.15  # 高2级
+                    
+                    if self.current_zone_key == "volcano":
+                        if level_diff >= 0:
+                            weight = 0.35
+                        else:
+                            weight = 0.15
+                    elif self.current_zone_key == "deep_trench":
+                        if level_diff >= 0:
+                            weight = 0.25
+                        else:
+                            weight = 0.2
                     else:
-                        weight = 0.1  # 高3级
+                        if level_diff <= 0:
+                            weight = 0.3
+                        elif level_diff == 1:
+                            weight = 0.2
+                        elif level_diff == 2:
+                            weight = 0.15
+                        else:
+                            weight = 0.1
                     level_weights.append(weight)
                     
-            # 规范化
             total_level = sum(level_weights)
             level_weights = [w / total_level for w in level_weights]
             
             selected_level = random.choices(level_choices, weights=level_weights, k=1)[0]
             
-            # 创建野生鲨鱼
             creature = Creature("wild_shark", level=selected_level)
         else:
-            # 创建普通生物
             creature = Creature(selected)
             
         self.creatures.append(creature)

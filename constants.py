@@ -38,6 +38,161 @@ OCEAN_COLORS = [
     (0, 70, 120),
 ]
 
+# 海域类型定义
+ZONE_TYPES = {
+    "shallow_coral": {
+        "name": "浅海珊瑚区",
+        "description": "新手安全区，小鱼丰富，障碍物稀少",
+        "is_safe": True,
+        "visibility_radius": 0,  # 0表示无迷雾
+        "damage_per_second": 0,
+        "creature_weights": {
+            "small_fish": 0.7,
+            "medium_fish": 0.2,
+            "turtle": 0.08,
+            "piranha": 0.02,
+            "whale": 0.0,
+            "wild_shark": 0.0,
+        },
+        "powerup_weights": {
+            "hunger": 0.3,
+            "health": 0.3,
+            "speed": 0.2,
+            "invincible": 0.1,
+            "double_score": 0.1,
+        },
+        "background": {
+            "top_color": (100, 200, 255),
+            "mid_color": (50, 150, 200),
+            "bottom_color": (30, 100, 150),
+            "coral_enabled": True,
+            "bubble_rate": 1.0,
+            "seagrass_density": 1.0,
+            "rock_density": 0.2,
+        },
+        "adjacent_zones": {
+            "right": "shipwreck",
+            "down": "deep_trench",
+        }
+    },
+    "shipwreck": {
+        "name": "沉船遗迹区",
+        "description": "船只残骸遍布，水雷密集，金币宝箱丰富",
+        "is_safe": False,
+        "visibility_radius": 0,
+        "damage_per_second": 0,
+        "creature_weights": {
+            "small_fish": 0.3,
+            "medium_fish": 0.3,
+            "piranha": 0.2,
+            "turtle": 0.1,
+            "wild_shark": 0.08,
+            "whale": 0.02,
+        },
+        "powerup_weights": {
+            "double_score": 0.4,
+            "invincible": 0.25,
+            "health": 0.2,
+            "hunger": 0.1,
+            "speed": 0.05,
+        },
+        "background": {
+            "top_color": (60, 100, 140),
+            "mid_color": (40, 80, 120),
+            "bottom_color": (20, 60, 100),
+            "coral_enabled": False,
+            "wreck_enabled": True,
+            "bubble_rate": 0.5,
+            "seagrass_density": 0.3,
+            "rock_density": 0.6,
+        },
+        "adjacent_zones": {
+            "left": "shallow_coral",
+            "down": "volcano",
+        }
+    },
+    "deep_trench": {
+        "name": "深海沟区域",
+        "description": "昏暗视野，水压持续掉血，稀有大型生物出没",
+        "is_safe": False,
+        "visibility_radius": 200,  # 视野迷雾半径
+        "damage_per_second": 2,  # 每秒掉血量
+        "creature_weights": {
+            "small_fish": 0.1,
+            "medium_fish": 0.2,
+            "piranha": 0.2,
+            "turtle": 0.1,
+            "whale": 0.2,
+            "wild_shark": 0.2,
+        },
+        "powerup_weights": {
+            "health": 0.35,
+            "invincible": 0.25,
+            "speed": 0.2,
+            "hunger": 0.1,
+            "double_score": 0.1,
+        },
+        "background": {
+            "top_color": (20, 40, 60),
+            "mid_color": (10, 30, 50),
+            "bottom_color": (5, 15, 30),
+            "coral_enabled": False,
+            "bubble_rate": 0.2,
+            "seagrass_density": 0.1,
+            "rock_density": 0.8,
+        },
+        "adjacent_zones": {
+            "up": "shallow_coral",
+            "right": "volcano",
+        }
+    },
+    "volcano": {
+        "name": "火山熔岩区",
+        "description": "高温持续扣血，特殊稀有鲨鱼刷新",
+        "is_safe": False,
+        "visibility_radius": 150,
+        "damage_per_second": 5,  # 每秒掉血量更高
+        "creature_weights": {
+            "small_fish": 0.05,
+            "medium_fish": 0.1,
+            "piranha": 0.25,
+            "wild_shark": 0.4,
+            "whale": 0.1,
+            "turtle": 0.1,
+        },
+        "powerup_weights": {
+            "health": 0.4,
+            "invincible": 0.3,
+            "double_score": 0.15,
+            "speed": 0.1,
+            "hunger": 0.05,
+        },
+        "background": {
+            "top_color": (80, 30, 20),
+            "mid_color": (60, 20, 10),
+            "bottom_color": (40, 10, 5),
+            "coral_enabled": False,
+            "lava_enabled": True,
+            "bubble_rate": 1.5,
+            "seagrass_density": 0.0,
+            "rock_density": 0.9,
+        },
+        "adjacent_zones": {
+            "up": "shipwreck",
+            "left": "deep_trench",
+        }
+    }
+}
+
+# 海域地图布局（定义海域的相对位置）
+ZONE_MAP = [
+    ["shallow_coral", "shipwreck"],
+    ["deep_trench", "volcano"],
+]
+
+# 海域切换边界
+ZONE_EDGE_THRESHOLD = 50  # 距离边界多少像素时触发切换
+
 # 鲨鱼属性常量
 SHARK_BASE_HEALTH = 100
 SHARK_BASE_HUNGER = 100

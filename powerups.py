@@ -218,31 +218,75 @@ class PowerUpManager:
         self.spawn_interval = POWERUP_SPAWN_INTERVAL
         self.spawn_chance = POWERUP_SPAWN_CHANCE
         
+        self.current_zone_key = "shallow_coral"
+        self.zone_powerup_weights = self._get_default_weights()
+        
+    def _get_default_weights(self):
+        """
+        获取默认道具权重
+        :return: 权重字典
+        """
+        weights = {}
+        for powerup_type in POWERUP_TYPES.keys():
+            weights[powerup_type] = 1.0
+        return weights
+        
+    def set_zone(self, zone_key):
+        """
+        设置当前海域
+        :param zone_key: 海域键名
+        """
+        self.current_zone_key = zone_key
+        
+        try:
+            from constants import ZONE_TYPES
+            zone_config = ZONE_TYPES.get(zone_key, {})
+            powerup_weights = zone_config.get("powerup_weights", None)
+            
+            if powerup_weights:
+                self.zone_powerup_weights = powerup_weights.copy()
+            else:
+                self.zone_powerup_weights = self._get_default_weights()
+        except:
+            self.zone_powerup_weights = self._get_default_weights()
+        
     def update(self, dt):
         """
         更新所有道具
         :param dt: 时间增量（毫秒）
         """
-        # 更新生成计时器
         self.spawn_timer += dt
         
-        # 检查是否需要生成新道具
         if self.spawn_timer >= self.spawn_interval:
             self.spawn_timer = 0
             if random.random() < self.spawn_chance:
                 self._spawn_powerup()
                 
-        # 更新现有道具
         for powerup in self.powerups:
             powerup.update(dt)
             
     def _spawn_powerup(self):
-        """生成新道具"""
-        # 随机选择道具类型
-        powerup_types = list(POWERUP_TYPES.keys())
-        selected_type = random.choice(powerup_types)
+        """生成新道具（使用海域特定权重）"""
+        types = []
+        weights = []
         
-        # 创建道具
+        for powerup_type, weight in self.zone_powerup_weights.items():
+            if weight > 0:
+                types.append(powerup_type)
+                weights.append(weight)
+                
+        if not types:
+            types = list(POWERUP_TYPES.keys())
+            weights = [1.0 for _ in types]
+        
+        total = sum(weights)
+        if total > 0:
+            weights = [w / total for w in weights]
+        else:
+            weights = [1.0 / len(types) for _ in types]
+        
+        selected_type = random.choices(types, weights=weights, k=1)[0]
+        
         powerup = PowerUp(selected_type)
         self.powerups.append(powerup)
         

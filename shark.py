@@ -213,9 +213,8 @@ class PlayerShark:
             new_x = self.x + dx * move_amount
             new_y = self.y + dy * move_amount
             
-            # 更新位置（限制在屏幕内）
-            self.x = clamp(new_x, self.size, SCREEN_WIDTH - self.size)
-            self.y = clamp(new_y, self.size, SCREEN_HEIGHT - self.size)
+            self.x = new_x
+            self.y = new_y
             
             # 更新朝向角度（用于绘图时的轻微旋转效果）
             if abs(dx) > 0.01 or abs(dy) > 0.01:
